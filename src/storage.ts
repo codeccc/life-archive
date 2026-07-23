@@ -13,13 +13,23 @@ const emptyData = (): ArchiveData => ({
   fragments: [],
 })
 
+// 历史遗留清理:早期版本曾把示例人物(id 为 s01~s31)合并进真实数据并持久化,
+// 导致用户数据里混入示例。启动时剔除这些遗留示例碎片,保证数据隔离。
+const SAMPLE_ID = /^s\d{2}$/
+function stripLegacySample(data: ArchiveData): ArchiveData {
+  const cleaned = data.fragments.filter(f => !SAMPLE_ID.test(f.id))
+  return cleaned.length === data.fragments.length ? data : { ...data, fragments: cleaned }
+}
+
 export function loadData(): ArchiveData {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (!raw) return emptyData()
     const parsed = JSON.parse(raw) as ArchiveData
     if (!parsed.fragments) return emptyData()
-    return parsed
+    const cleaned = stripLegacySample(parsed)
+    if (cleaned !== parsed) saveData(cleaned) // 顺手把清理结果落盘,一次性迁移
+    return cleaned
   } catch {
     return emptyData()
   }

@@ -12,25 +12,36 @@ import { SearchView } from './components/SearchView'
 import { Stats } from './components/Stats'
 import { MilestoneCanvas } from './components/MilestoneCanvas'
 import { ReadingMode } from './components/ReadingMode'
+import { ChatView } from './components/ChatView'
+import { ExtractedFragment } from './llm'
 
-type View = 'capture' | 'timeline' | 'dimension' | 'search'
+type View = 'capture' | 'chat' | 'timeline' | 'dimension' | 'search'
 
 export default function App() {
   const [data, setData] = useState<ArchiveData>(() => loadData())
+  const [sample, setSample] = useState<ArchiveData | null>(null) // 示例模式:非空即处于示例展示
   const [view, setView] = useState<View>('capture')
   const [activeDim, setActiveDim] = useState<Dimension | 'all'>('all')
   const [editing, setEditing] = useState<Fragment | null>(null)
   const [reading, setReading] = useState(false)
   const importRef = useRef<HTMLInputElement>(null)
 
-  // 每次变更自动持久化
+  const sampleMode = sample !== null
+  const active = sample ?? data            // 当前展示的数据源
+  // 变更落到当前数据源:示例态改示例(不持久化),否则改真实数据
+  const setActive = (fn: (d: ArchiveData) => ArchiveData) => {
+    if (sampleMode) setSample(d => (d ? fn(d) : d))
+    else setData(fn)
+  }
+
+  // 仅持久化真实数据;示例数据永不落盘
   useEffect(() => { saveData(data) }, [data])
 
   const setOwner = (owner: string) =>
-    setData(d => ({ ...d, owner }))
+    setActive((d: ArchiveData) => ({ ...d, owner }))
 
   const upsertFragment = (frag: Fragment) => {
-    setData(d => {
+    setActive((d: ArchiveData) => {
       const idx = d.fragments.findIndex(f => f.id === frag.id)
       const fragments = [...d.fragments]
       if (idx >= 0) fragments[idx] = frag
@@ -41,7 +52,18 @@ export default function App() {
   }
 
   const deleteFragment = (id: string) =>
-    setData(d => ({ ...d, fragments: d.fragments.filter(f => f.id !== id) }))
+    setActive((d: ArchiveData) => ({ ...d, fragments: d.fragments.filter(f => f.id !== id) }))
+
+  // 从对话提取的碎片批量入库
+  const insertExtracted = (frags: ExtractedFragment[]) => {
+    const now = Date.now()
+    const created: Fragment[] = frags.map((f, i) => ({
+      id: uid(), dimension: f.dimension, title: f.title, content: f.content,
+      tags: f.tags, date: f.date, isMilestone: f.isMilestone, turning: f.turning,
+      createdAt: now + i, updatedAt: now + i,
+    }))
+    setActive((d: ArchiveData) => ({ ...d, fragments: [...created, ...d.fragments] }))
+  }
 
   const newFragment = (dimension: Dimension): Fragment => ({
     id: uid(),
@@ -64,8 +86,19 @@ export default function App() {
     }
   }
 
+  // 示例模式切换:载入时独立展示(不碰真实数据),退出时恢复
+  const toggleSample = async () => {
+    if (sampleMode) { setSample(null); return }
+    try {
+      const res = await fetch(import.meta.env.BASE_URL + 'sample-life.json')
+      setSample(await res.json())
+    } catch (e) {
+      alert('载入示例失败:' + (e as Error).message)
+    }
+  }
+
   const editFragment = (f: Fragment) => { setEditing(f); setView('capture') }
-  const total = data.fragments.length
+  const total = active.fragments.length
 
   return (
     <div className="app">
@@ -73,10 +106,10 @@ export default function App() {
       <section className="col col-canvas">
         <header className="canvas-head">
           <h2>🌳 人生足迹</h2>
-          <p>重大节点,随岁月生长</p>
+          <p>{sampleMode ? '示例人物 · 沈明远' : '重大节点,随岁月生长'}</p>
         </header>
         <MilestoneCanvas
-          fragments={data.fragments}
+          fragments={active.fragments}
           onSelect={editFragment}
           selectedId={editing?.id}
         />
@@ -95,7 +128,7 @@ export default function App() {
         <div className="owner-box">
           <label>史册主人</label>
           <input
-            value={data.owner}
+            value={active.owner}
             onChange={e => setOwner(e.target.value)}
             placeholder="写下你的名字…"
           />
@@ -104,6 +137,9 @@ export default function App() {
         <nav className="nav">
           <button className={view === 'capture' ? 'active' : ''} onClick={() => setView('capture')}>
             <span>✍️</span> 记一笔
+          </button>
+          <button className={view === 'chat' ? 'active' : ''} onClick={() => setView('chat')}>
+            <span>💬</span> 对话录入
           </button>
           <button className={view === 'timeline' ? 'active' : ''} onClick={() => setView('timeline')}>
             <span>🕰️</span> 编年史
@@ -121,7 +157,7 @@ export default function App() {
         </button>
 
         <div className="stats-title">此生足迹</div>
-        <Stats fragments={data.fragments} />
+        <Stats fragments={active.fragments} />
 
         <div className="data-actions">
           <button onClick={() => exportData(data)} title="导出为 JSON,数据永远属于你">
@@ -129,6 +165,13 @@ export default function App() {
           </button>
           <button onClick={() => importRef.current?.click()}>
             ⬆ 导入
+          </button>
+          <button
+            className={sampleMode ? 'sample-on' : ''}
+            onClick={toggleSample}
+            title={sampleMode ? '退出示例,回到你自己的史册' : '载入虚构人物沈明远的一生(独立展示,不影响你的数据)'}
+          >
+            {sampleMode ? '🚪 退出示例人物' : '🎭 载入示例人物'}
           </button>
           <input
             ref={importRef}
@@ -159,16 +202,19 @@ export default function App() {
             onCancelEdit={() => setEditing(null)}
           />
         )}
+        {view === 'chat' && (
+          <ChatView onInsert={insertExtracted} newId={uid} />
+        )}
         {view === 'timeline' && (
           <TimelineView
-            fragments={data.fragments}
+            fragments={active.fragments}
             onEdit={editFragment}
             onDelete={deleteFragment}
           />
         )}
         {view === 'dimension' && (
           <DimensionView
-            fragments={data.fragments}
+            fragments={active.fragments}
             active={activeDim}
             setActive={setActiveDim}
             onEdit={editFragment}
@@ -177,20 +223,20 @@ export default function App() {
         )}
         {view === 'search' && (
           <SearchView
-            fragments={data.fragments}
+            fragments={active.fragments}
             onEdit={editFragment}
             onDelete={deleteFragment}
           />
         )}
 
-        {total === 0 && view !== 'capture' && (
+        {total === 0 && view !== 'capture' && view !== 'chat' && (
           <div className="empty-hint">
             还没有任何记录。去「记一笔」写下第一个碎片吧 —— 哪怕只是一句话。
           </div>
         )}
       </main>
 
-      {reading && <ReadingMode data={data} onClose={() => setReading(false)} />}
+      {reading && <ReadingMode data={active} onClose={() => setReading(false)} />}
     </div>
   )
 }
