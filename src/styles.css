@@ -915,3 +915,142 @@ body::before {
 /* 消息操作:图标+文本 */
 .bubble-actions button { display: inline-flex; align-items: center; gap: 3px; }
 .bubble-actions button span { font-size: 12px; }
+
+/* ============================================================
+   多账号:账号条 + 登录/注册门
+   ============================================================ */
+.account-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  background: var(--paper-2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.account-mail {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--ink-soft);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.account-bar button {
+  flex: none;
+  padding: 3px 10px;
+  border: 1px solid var(--line);
+  background: transparent;
+  border-radius: 8px;
+  font-size: 12px;
+  color: var(--ink-faint);
+  cursor: pointer;
+  font-family: inherit;
+  transition: all 0.15s;
+}
+.account-bar button:hover { border-color: var(--accent); color: var(--accent-deep); }
+
+/* 未登录:整页门 */
+.auth-page {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 32px 20px;
+  position: relative;
+  z-index: 1;
+}
+.auth-card {
+  width: 100%;
+  max-width: 380px;
+  background: var(--paper-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-lg);
+  padding: 30px 28px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.auth-brand { display: flex; align-items: center; gap: 12px; }
+.auth-brand h1 { font-size: 20px; letter-spacing: 2px; color: var(--ink); }
+.auth-brand .brand-mark { width: 42px; height: 42px; font-size: 24px; }
+
+.auth-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 3px;
+  background: #f0e9d8;
+  border-radius: 10px;
+}
+.auth-tabs button {
+  padding: 8px;
+  border: none;
+  background: transparent;
+  border-radius: 8px;
+  font-size: 14px;
+  color: var(--ink-soft);
+  cursor: pointer;
+  font-family: inherit;
+  transition: all 0.15s;
+}
+.auth-tabs button.active {
+  background: var(--paper-2);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  font-weight: 600;
+}
+
+.auth-form { display: flex; flex-direction: column; gap: 12px; }
+.auth-form label { display: flex; flex-direction: column; gap: 5px; }
+.auth-form label span { font-size: 12px; color: var(--ink-faint); letter-spacing: 1px; }
+.auth-form input {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  font-size: 15px;
+  color: var(--ink);
+  font-family: inherit;
+}
+.auth-form input:focus { outline: none; border-color: var(--accent); }
+
+.auth-error {
+  font-size: 12px;
+  line-height: 1.5;
+  color: #b3452f;
+  background: #fbeee8;
+  border: 1px solid #eed6c9;
+  border-radius: 8px;
+  padding: 7px 10px;
+}
+
+.auth-submit {
+  margin-top: 2px;
+  padding: 11px;
+  border: 1.5px solid var(--accent);
+  border-radius: 11px;
+  background: linear-gradient(135deg, var(--accent), var(--accent-deep));
+  color: #fff8ee;
+  font-size: 15px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  box-shadow: var(--shadow);
+  transition: transform 0.12s, opacity 0.15s;
+}
+.auth-submit:hover:not(:disabled) { transform: translateY(-1px); box-shadow: var(--shadow-lg); }
+.auth-submit:disabled { opacity: 0.55; cursor: not-allowed; box-shadow: none; }
+
+.auth-hint { font-size: 12px; color: var(--ink-faint); line-height: 1.6; }
+.auth-note {
+  font-size: 11px;
+  line-height: 1.7;
+  color: var(--ink-faint);
+  background: #f0e9d8;
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+  padding: 9px 11px;
+}
+

@@ -1,11 +1,15 @@
 // ============================================================
 // 存储层 —— 数据主权在用户手里
-// MVP 阶段:localStorage 本地存储 + JSON 导入/导出(永不上云)
+// 多账号:数据存 localStorage,按账号 id 分命名空间(永不串号)
 // 未来可平滑替换为文件系统 / 数据库 / 云同步
 // ============================================================
 import { ArchiveData, CURRENT_VERSION, Fragment } from './types'
+import { scopedKey } from './scope'
 
-const STORAGE_KEY = 'life-archive:data'
+// 基础 key,实际读写时按当前账号拼成 `life-archive:data:<账号id>`
+const DATA_KEY = 'life-archive:data'
+// 旧版(单账号时代)的无主数据 key,首次注册/登录时被认领
+const LEGACY_KEY = DATA_KEY
 
 const emptyData = (): ArchiveData => ({
   version: CURRENT_VERSION,
@@ -21,9 +25,34 @@ function stripLegacySample(data: ArchiveData): ArchiveData {
   return cleaned.length === data.fragments.length ? data : { ...data, fragments: cleaned }
 }
 
+/**
+ * 旧版无账号时期的数据(`life-archive:data`)认领给指定账号。
+ *
+ * 只做一次:认领后把旧 key 改名成不可识别的备份 key 并删除原 key,
+ * 因此后注册的账号绝不会再拿到同一份旧数据(这正是"串号"的典型来源)。
+ * 备份保留在本机,怕丢可自行导出。
+ */
+export function claimLegacyData(accountId: string): void {
+  let raw: string | null = null
+  try {
+    raw = localStorage.getItem(LEGACY_KEY)
+  } catch {
+    return
+  }
+  if (!raw) return
+  const ownKey = `${DATA_KEY}:${accountId}`
+  try {
+    if (!localStorage.getItem(ownKey)) localStorage.setItem(ownKey, raw)
+    localStorage.setItem(`${LEGACY_KEY}:legacy-backup-${Date.now()}`, raw)
+    localStorage.removeItem(LEGACY_KEY)
+  } catch {
+    /* 配额不足等异常:保持原状,不影响登录 */
+  }
+}
+
 export function loadData(): ArchiveData {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY)
+    const raw = localStorage.getItem(scopedKey(DATA_KEY))
     if (!raw) return emptyData()
     const parsed = JSON.parse(raw) as ArchiveData
     if (!parsed.fragments) return emptyData()
@@ -36,7 +65,11 @@ export function loadData(): ArchiveData {
 }
 
 export function saveData(data: ArchiveData): void {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(data))
+  try {
+    localStorage.setItem(scopedKey(DATA_KEY), JSON.stringify(data))
+  } catch {
+    /* 写满时静默失败,避免整页崩掉;用户可导出备份后清理 */
+  }
 }
 
 export function uid(): string {

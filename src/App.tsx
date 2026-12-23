@@ -5,6 +5,9 @@ import {
 import {
   loadData, saveData, uid, exportData, importData, mergeData,
 } from './storage'
+import { setStorageScope } from './scope'
+import { Account, currentAccount, signOut } from './auth'
+import { AuthGate } from './components/AuthGate'
 import { Capture } from './components/Capture'
 import { TimelineView } from './components/TimelineView'
 import { DimensionView } from './components/DimensionView'
@@ -17,7 +20,32 @@ import { ExtractedFragment } from './llm'
 
 type View = 'capture' | 'chat' | 'timeline' | 'dimension' | 'search'
 
+// ============================================================
+// 外壳:未登录先登录,登录后按账号 id 重挂载主体
+// key={account.id} 是关键 —— 切换账号时整个主体重建,
+// 内存里的上一份数据、选中态、示例态全部丢弃,杜绝串号。
+// ============================================================
 export default function App() {
+  const [account, setAccount] = useState<Account | null>(() => currentAccount())
+
+  if (!account) return <AuthGate onAuthed={setAccount} />
+
+  return (
+    <ArchiveApp
+      key={account.id}
+      account={account}
+      onSignOut={() => {
+        signOut()
+        setAccount(null)
+      }}
+    />
+  )
+}
+
+function ArchiveApp({ account, onSignOut }: { account: Account; onSignOut: () => void }) {
+  // 先绑定存储作用域,再读数据 —— 顺序不能变,否则会读到上一个账号的 key
+  setStorageScope(account.id)
+
   const [data, setData] = useState<ArchiveData>(() => loadData())
   const [sample, setSample] = useState<ArchiveData | null>(null) // 示例模式:非空即处于示例展示
   const [view, setView] = useState<View>('capture')
@@ -125,6 +153,13 @@ export default function App() {
           </div>
         </div>
 
+        <div className="account-bar">
+          <span className="account-mail" title={account.email}>👤 {account.email}</span>
+          <button onClick={onSignOut} title="退出登录:记录仍按账号保留在本机,不会删除">
+            退出
+          </button>
+        </div>
+
         <div className="owner-box">
           <label>史册主人</label>
           <input
@@ -187,7 +222,8 @@ export default function App() {
         </div>
 
         <p className="privacy-note">
-          🔒 所有记录仅存于本机浏览器,不会上传任何服务器。请定期「导出备份」以防丢失。
+          🔒 当前账号（{account.email}）的记录只存于本机浏览器，与其它账号互相隔离、不会上传服务器。
+          请定期「导出备份」以防丢失。
         </p>
       </section>
 

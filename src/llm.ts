@@ -4,6 +4,7 @@
 // Key 与配置仅存本机 localStorage,不经任何服务器中转
 // ============================================================
 import { Dimension, DIMENSIONS } from './types'
+import { scopedKey } from './scope'
 
 export interface LLMConfig {
   baseURL: string   // 如 https://api.openai.com/v1
@@ -11,18 +12,21 @@ export interface LLMConfig {
   model: string     // 如 gpt-4o-mini
 }
 
+// 每个账号各自一份配置(含 API Key),互不可见
 const CFG_KEY = 'life-archive:llm'
 
 export function loadLLMConfig(): LLMConfig {
   try {
-    const raw = localStorage.getItem(CFG_KEY)
+    const raw = localStorage.getItem(scopedKey(CFG_KEY))
     if (raw) return JSON.parse(raw)
   } catch { /* ignore */ }
   return { baseURL: '', apiKey: '', model: '' }
 }
 
 export function saveLLMConfig(cfg: LLMConfig): void {
-  localStorage.setItem(CFG_KEY, JSON.stringify(cfg))
+  try {
+    localStorage.setItem(scopedKey(CFG_KEY), JSON.stringify(cfg))
+  } catch { /* ignore */ }
 }
 
 export function isConfigured(cfg: LLMConfig): boolean {
