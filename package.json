@@ -1,7 +1,7 @@
 {
   "name": "life-archive",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "module",
   "description": "人生史册 — 用碎片化的方式,逐步沉淀一个人的履历、经验、足迹、思想与关系",
   "scripts": {
